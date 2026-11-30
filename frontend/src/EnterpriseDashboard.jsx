@@ -44,7 +44,10 @@ const RainfallChart = lazy(() => import("./WeatherCharts.jsx").then((module) => 
 const WindChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.WindChart })));
 const CircularStat = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.CircularStat })));
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const API_BASE = (
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")
+).replace(/\/$/, "");
 const SAMPLE_TEMPERATURES = [28.4, 29.1, 28.7, 30.2, 31.1, 29.8, 28.9];
 const SAMPLE_HUMIDITY = [68, 64, 66, 61, 58, 63, 65];
 const SAMPLE_WIND = [8, 11, 9, 12, 14, 10, 9];
