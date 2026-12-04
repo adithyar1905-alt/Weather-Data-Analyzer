@@ -48,6 +48,9 @@ const API_BASE = (
   import.meta.env.VITE_API_URL ??
   (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")
 ).replace(/\/$/, "");
+const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
 const SAMPLE_TEMPERATURES = [28.4, 29.1, 28.7, 30.2, 31.1, 29.8, 28.9];
 const SAMPLE_HUMIDITY = [68, 64, 66, 61, 58, 63, 65];
 const SAMPLE_WIND = [8, 11, 9, 12, 14, 10, 9];
@@ -253,34 +256,111 @@ function sampleHistory(period) {
   });
 }
 
-async function fetchForecast(city, days) {
+async function fetchOpenMeteoJson(endpoint, params, serviceName) {
   let response;
   try {
-    response = await fetch(`${API_BASE}/api/weather/forecast?${new URLSearchParams({ city, days })}`);
+    response = await fetch(`${endpoint}?${new URLSearchParams(params)}`);
   } catch {
-    throw new Error(`Could not connect to the weather service at ${API_BASE}.`);
+    throw new Error(`Could not connect to the ${serviceName}.`);
   }
   const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const detail = payload?.detail;
-    throw new Error(Array.isArray(detail) ? detail.map((item) => item.msg).join(", ") : detail || "Forecast request failed.");
+  if (!response.ok || payload?.error) {
+    throw new Error(payload?.reason || `${serviceName} request failed (${response.status}).`);
   }
   return payload;
 }
 
+async function geocodeCity(city) {
+  const payload = await fetchOpenMeteoJson(
+    GEOCODING_URL,
+    { name: city, count: 1, language: "en", format: "json" },
+    "location service",
+  );
+  const result = payload.results?.[0];
+  if (!result) throw new Error(`No location found for ${city}.`);
+  return {
+    name: result.name,
+    country: result.country || null,
+    latitude: result.latitude,
+    longitude: result.longitude,
+    timezone: result.timezone || "auto",
+  };
+}
+
+function normalizeDailyWeather(daily) {
+  const keys = [
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "precipitation_sum",
+    "weather_code",
+    "wind_speed_10m_max",
+    "relative_humidity_2m_mean",
+  ];
+  const dates = daily?.time;
+  if (!Array.isArray(dates) || keys.some((key) => !Array.isArray(daily[key]) || daily[key].length !== dates.length)) {
+    throw new Error("Weather provider returned incomplete daily data.");
+  }
+  return dates.map((date, index) => ({
+    date,
+    ...Object.fromEntries(keys.map((key) => [key, daily[key][index]])),
+  }));
+}
+
+async function fetchForecast(city, days) {
+  const location = await geocodeCity(city);
+  const payload = await fetchOpenMeteoJson(
+    FORECAST_URL,
+    {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,pressure_msl",
+      daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,relative_humidity_2m_mean",
+      temperature_unit: "celsius",
+      wind_speed_unit: "kmh",
+      precipitation_unit: "mm",
+      timezone: location.timezone,
+      forecast_days: days,
+    },
+    "weather service",
+  );
+  if (!payload.current || !payload.daily) throw new Error("Weather provider returned incomplete forecast data.");
+  return {
+    location,
+    timezone: payload.timezone,
+    current: payload.current,
+    daily: normalizeDailyWeather(payload.daily),
+    units: { temperature: "°C", precipitation: "mm", wind_speed: "km/h", pressure: "hPa" },
+  };
+}
+
 async function fetchWeatherHistory(city, days = 365) {
-  let response;
-  try {
-    response = await fetch(`${API_BASE}/api/weather/history?${new URLSearchParams({ city, days })}`);
-  } catch {
-    throw new Error(`Could not connect to the weather service at ${API_BASE}.`);
-  }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const detail = payload?.detail;
-    throw new Error(Array.isArray(detail) ? detail.map((item) => item.msg).join(", ") : detail || "Historical weather request failed.");
-  }
-  return payload;
+  const location = await geocodeCity(city);
+  const endDate = new Date();
+  endDate.setDate(endDate.getDate() - 5);
+  const startDate = new Date(endDate);
+  startDate.setDate(startDate.getDate() - days + 1);
+  const payload = await fetchOpenMeteoJson(
+    ARCHIVE_URL,
+    {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      start_date: localDate(startDate),
+      end_date: localDate(endDate),
+      daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max,relative_humidity_2m_mean",
+      temperature_unit: "celsius",
+      wind_speed_unit: "kmh",
+      precipitation_unit: "mm",
+      timezone: location.timezone,
+    },
+    "historical weather service",
+  );
+  if (!payload.daily) throw new Error("Weather provider returned incomplete history data.");
+  return {
+    location,
+    timezone: payload.timezone,
+    daily: normalizeDailyWeather(payload.daily),
+    units: { temperature: "°C", precipitation: "mm", wind_speed: "km/h" },
+  };
 }
 
 async function analyzeCsvFile(file) {
