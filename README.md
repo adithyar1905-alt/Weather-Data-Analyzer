@@ -39,17 +39,16 @@ a different API address, create `frontend/.env.local` and set
 ## Deploy with Vercel and Render
 
 1. In Render, create a Blueprint from this GitHub repository and apply
-   `render.yaml`. Set `WEATHER_CORS_ORIGINS` to the Vercel site's origin
-   (for example, `https://your-project.vercel.app`, without a trailing slash).
-   Render builds the Python API from `backend` and exposes `/health`.
+  `render.yaml`. It configures `WEATHER_CORS_ORIGINS` for the current Vercel
+  site. Render builds the Python API from `backend` and exposes `/health`.
 2. In Vercel, import the same GitHub repository and set the project root
    directory to `frontend`. Use the default Vite build settings
    (`npm run build`, output directory `dist`).
-3. In the Vercel project's Environment Variables, set `VITE_API_URL` to the
-   Render service URL (for example, `https://weather-data-analyzer-api.onrender.com`,
-   without a trailing slash). Redeploy after setting or changing it.
-4. If the Vercel domain changes, update `WEATHER_CORS_ORIGINS` in Render to
-   include the new origin and redeploy the backend.
+3. `frontend/.env.production` sets `VITE_API_URL` to
+  `https://weather-data-analyzer-backend.onrender.com`. Vercel includes it
+  when building the frontend; redeploy after changing it.
+4. If the Vercel domain changes, update `WEATHER_CORS_ORIGINS` in `render.yaml`
+  to include the new origin and redeploy the backend.
 
 The project is connected to GitHub at
 `https://github.com/adithyar1905-alt/Weather-Data-Analyzer`. Deployments start

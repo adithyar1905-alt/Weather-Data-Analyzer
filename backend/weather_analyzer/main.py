@@ -1,4 +1,5 @@
 import csv
+import logging
 import os
 from datetime import date, timedelta
 from typing import Any
@@ -8,6 +9,8 @@ from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from .analysis import analyze_csv
+
+logger = logging.getLogger(__name__)
 
 OPEN_METEO_GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -39,6 +42,15 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", tags=["system"])
+async def root() -> dict[str, str]:
+    return {
+        "message": "Weather Data Analyzer API",
+        "docs": "/docs",
+        "health": "/health",
+    }
 
 
 @app.get("/health", tags=["system"])
@@ -76,6 +88,10 @@ async def _get_json(
         response.raise_for_status()
         payload = response.json()
     except httpx.HTTPError as error:
+        if isinstance(error, httpx.HTTPStatusError):
+            logger.error("Weather provider returned HTTP %s", error.response.status_code)
+        else:
+            logger.error("Weather provider request failed: %s", type(error).__name__)
         raise HTTPException(
             status_code=502, detail="Weather data provider request failed."
         ) from error

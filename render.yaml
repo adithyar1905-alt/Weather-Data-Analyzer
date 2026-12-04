@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: weather-data-analyzer-api
+    name: weather-data-analyzer-backend
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -10,4 +10,4 @@ services:
       - key: PYTHON_VERSION
         value: 3.13.4
       - key: WEATHER_CORS_ORIGINS
-        sync: false
+        value: https://frontend-mocha-ten-luatkj82se.vercel.app
