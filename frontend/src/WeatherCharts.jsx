@@ -1,6 +1,8 @@
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
@@ -8,6 +10,8 @@ import {
   Pie,
   PieChart,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -98,6 +102,43 @@ export function WindChart({ rows }) {
         <Tooltip />
         <Area type="monotone" dataKey="wind" stroke={COLORS.mint} fill="#6da88a22" strokeWidth={2.2} />
       </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function ScatterPlot({ rows }) {
+  const data = rows.filter((row) => Number.isFinite(Number(row.temperature)) && Number.isFinite(Number(row.humidity))).map((row) => ({
+    temperature: Number(row.temperature),
+    humidity: Number(row.humidity),
+    date: row.date,
+  }));
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: -10 }}>
+        <CartesianGrid stroke={COLORS.grid} />
+        <XAxis type="number" dataKey="temperature" name="Temperature" unit="°C" tick={{ fill: COLORS.muted, fontSize: 10 }} />
+        <YAxis type="number" dataKey="humidity" name="Humidity" unit="%" tick={{ fill: COLORS.muted, fontSize: 10 }} />
+        <Tooltip cursor={{ strokeDasharray: "4 4" }} contentStyle={{ borderRadius: 12, border: "1px solid #e8e8e3", fontSize: 12 }} />
+        <Scatter name="Observations" data={data} fill={COLORS.orange} />
+      </ScatterChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function MonthlyChart({ rows }) {
+  const data = rows.map((row) => ({
+    ...row,
+    month: row.label || new Date(`${row.date}T12:00:00`).toLocaleDateString("en", { month: "short", year: "numeric" }),
+  }));
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <BarChart data={data} margin={{ top: 10, right: 12, bottom: 4, left: -18 }}>
+        <CartesianGrid stroke={COLORS.grid} vertical={false} />
+        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: COLORS.muted, fontSize: 10 }} />
+        <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.muted, fontSize: 10 }} unit=" mm" />
+        <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e8e8e3", fontSize: 12 }} formatter={(value) => [`${value} mm`, "Rainfall"]} />
+        <Bar dataKey="rainfall" fill={COLORS.teal} radius={[5, 5, 0, 0]} />
+      </BarChart>
     </ResponsiveContainer>
   );
 }

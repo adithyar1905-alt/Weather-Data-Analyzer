@@ -34,6 +34,7 @@ import {
   Sparkles,
   Sun,
   Thermometer,
+  TableProperties,
   Upload,
   Wind,
   X,
@@ -43,6 +44,8 @@ const TrendChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ 
 const RainfallChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.RainfallChart })));
 const WindChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.WindChart })));
 const CircularStat = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.CircularStat })));
+const ScatterPlot = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.ScatterPlot })));
+const MonthlyChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.MonthlyChart })));
 
 const API_BASE = (
   import.meta.env.VITE_API_URL ??
@@ -425,8 +428,8 @@ function Sidebar({ page, setPage, onUpload }) {
   return (
     <aside className="app-sidebar">
       <a className="app-brand flex items-center" href="#dashboard" onClick={(event) => { event.preventDefault(); setPage("dashboard"); }}>
-        <span className="brand-symbol"><CloudSun size={25} strokeWidth={1.7} /></span>
-        <span>Weather Data <b>Analyzer</b></span>
+        <img className="brand-symbol-image" src="/weather-analyzer-logo.png" alt="Weather Analyzer logo" />
+        <span>Weather <b>Analyzer</b></span>
       </a>
       <span className="sidebar-label">WORKSPACE</span>
       <nav className="sidebar-nav" aria-label="Main navigation">
@@ -461,17 +464,30 @@ function Sidebar({ page, setPage, onUpload }) {
 function DataTable({ rows, unit, onExport, title = "Recent weather data", filters = true }) {
   const [query, setQuery] = useState("");
   const [conditionFilter, setConditionFilter] = useState("all");
+  const [cityFilter, setCityFilter] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [sortKey, setSortKey] = useState("date");
   const [sortDirection, setSortDirection] = useState("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const cities = useMemo(() => [...new Set(rows.map((row) => row.city).filter(Boolean))], [rows]);
   const filtered = useMemo(() => rows
     .filter((row) => `${row.date} ${row.city} ${row.condition}`.toLowerCase().includes(query.toLowerCase()))
     .filter((row) => conditionFilter === "all" || (conditionFilter === "rain" ? weatherType(row.code) === "rain" : weatherType(row.code) === conditionFilter))
+    .filter((row) => cityFilter === "all" || row.city === cityFilter)
+    .filter((row) => !startDate || row.date >= startDate)
+    .filter((row) => !endDate || row.date <= endDate)
     .sort((a, b) => {
       const left = a[sortKey] ?? "";
       const right = b[sortKey] ?? "";
       const compare = typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right));
       return sortDirection === "asc" ? compare : -compare;
-    }), [rows, query, conditionFilter, sortKey, sortDirection]);
+    }), [rows, query, conditionFilter, cityFilter, startDate, endDate, sortKey, sortDirection]);
+
+  useEffect(() => setPage(1), [query, conditionFilter, cityFilter, startDate, endDate, pageSize]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visibleRows = filtered.slice((page - 1) * pageSize, page * pageSize);
   function changeSort(key) {
     setSortDirection(sortKey === key && sortDirection === "asc" ? "desc" : "asc");
     setSortKey(key);
@@ -480,20 +496,20 @@ function DataTable({ rows, unit, onExport, title = "Recent weather data", filter
     <section className="surface-card table-panel">
       <PanelHeading Icon={CalendarDays} title={title} caption={`${filtered.length} records · ${rows === DEMO_ROWS ? "Illustrative sample" : "Available observations"}`} action={<button className="button button-outline" onClick={onExport}><Download size={15} /> Export CSV</button>} />
       {filters && (
-        <div className="table-controls">
+        <div className="table-controls history-table-controls">
           <label className="table-search"><Search size={15} /><input placeholder="Search date, city or condition" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-          <label className="filter-select"><SlidersHorizontal size={14} /><select value={conditionFilter} onChange={(event) => setConditionFilter(event.target.value)}><option value="all">All conditions</option><option value="sunny">Sunny</option><option value="cloudy">Cloudy</option><option value="rain">Rainy</option></select></label>
+          <label className="filter-select"><SlidersHorizontal size={14} /><select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)}><option value="all">All cities</option>{cities.map((city) => <option value={city} key={city}>{city}</option>)}</select></label>
+          <label className="filter-select"><select value={conditionFilter} onChange={(event) => setConditionFilter(event.target.value)}><option value="all">All conditions</option><option value="sunny">Sunny</option><option value="cloudy">Cloudy</option><option value="rain">Rainy</option></select></label>
+          <label className="filter-select date-filter">From<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+          <label className="filter-select date-filter">To<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
         </div>
       )}
       <div className="data-table-wrap">
         <table className="data-table">
           <thead><tr>
-            {[
-              ["date", "Date"], ["city", "City"], ["temperature", "Temperature"], ["humidity", "Humidity"],
-              ["wind", "Wind speed"], ["rainfall", "Rainfall"], ["condition", "Condition"],
-            ].map(([key, label]) => <th key={key}><button onClick={() => changeSort(key)}>{label}{sortKey === key && <span>{sortDirection === "asc" ? " ↑" : " ↓"}</span>}</button></th>)}
+            {[["date", "Date"], ["city", "City"], ["temperature", "Temperature"], ["humidity", "Humidity"], ["wind", "Wind speed"], ["rainfall", "Rainfall"], ["condition", "Condition"]].map(([key, label]) => <th key={key}><button onClick={() => changeSort(key)}>{label}{sortKey === key && <span>{sortDirection === "asc" ? " ↑" : " ↓"}</span>}</button></th>)}
           </tr></thead>
-          <tbody>{filtered.map((row) => {
+          <tbody>{visibleRows.map((row) => {
             const Icon = weatherType(row.code) === "sunny" ? Sun : weatherType(row.code) === "rain" ? CloudRain : Cloudy;
             return <tr key={`${row.date}-${row.city}`}>
               <td>{displayDate(row.date, { year: "numeric", month: "short", day: "numeric" })}</td>
@@ -506,7 +522,13 @@ function DataTable({ rows, unit, onExport, title = "Recent weather data", filter
             </tr>;
           })}</tbody>
         </table>
-        {!filtered.length && <div className="table-no-results">No weather records match those filters.</div>}
+        {!visibleRows.length && <div className="table-no-results">No weather records match those filters.</div>}
+      </div>
+      <div className="table-pagination">
+        <label>Rows per page <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
+        <span>{filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}</span>
+        <button className="button button-light" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>Previous</button>
+        <button className="button button-light" disabled={page >= pageCount} onClick={() => setPage((value) => value + 1)}>Next</button>
       </div>
     </section>
   );
@@ -521,8 +543,10 @@ function EnterpriseDashboard() {
   const [city, setCity] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [unit, setUnit] = useState("°C");
-  const [period, setPeriod] = useState("7D");
+  const [unit, setUnit] = useState(() => localStorage.getItem("weather-unit") || "°C");
+  const [period, setPeriod] = useState(() => localStorage.getItem("weather-period") || "7D");
+  const [windUnit, setWindUnit] = useState(() => localStorage.getItem("weather-wind-unit") || "km/h");
+  const [dateFormat, setDateFormat] = useState(() => localStorage.getItem("weather-date-format") || "MMM DD, YYYY");
   const [chartMetric, setChartMetric] = useState("temperature");
   const [csvFile, setCsvFile] = useState(null);
   const [csvRows, setCsvRows] = useState([]);
@@ -532,6 +556,13 @@ function EnterpriseDashboard() {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const fileInput = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem("weather-unit", unit);
+    localStorage.setItem("weather-period", period);
+    localStorage.setItem("weather-wind-unit", windUnit);
+    localStorage.setItem("weather-date-format", dateFormat);
+  }, [unit, period, windUnit, dateFormat]);
 
   const activeRows = useMemo(() => forecast ? forecastRows(forecast) : DEMO_ROWS, [forecast]);
   const historyRows = useMemo(() => history ? forecastRows(history) : [], [history]);
@@ -669,6 +700,7 @@ function EnterpriseDashboard() {
       temperature: ["temperature", "temperaturec", "tempc", "temp", "tempcelsius", "meantemperature"],
       humidity: ["humidity", "humiditypct", "relativehumidity"],
       rainfall: ["rainfall", "rain", "precipitation", "precipitationmm"],
+      wind: ["wind", "windspeed", "windspeedkmh", "windkmh", "windspeed10m"],
     };
     const columnFor = (type) => csvColumns.find((column) => keyByType[type].includes(normalizedKey(column)));
     const dateColumn = columnFor("date");
@@ -679,6 +711,7 @@ function EnterpriseDashboard() {
       setCsvError("Cleaning needs recognizable date and temperature columns.");
       return;
     }
+    const seen = new Set();
     const cleaned = csvRows.filter((row) => {
       const rawDate = String(row[dateColumn] ?? "").trim();
       const temperature = Number(row[temperatureColumn]);
@@ -691,6 +724,9 @@ function EnterpriseDashboard() {
         const rainfall = Number(row[rainfallColumn]);
         if (!Number.isFinite(rainfall) || rainfall < 0) return false;
       }
+      const duplicateKey = JSON.stringify(csvColumns.map((column) => String(row[column] ?? "").trim()));
+      if (seen.has(duplicateKey)) return false;
+      seen.add(duplicateKey);
       return true;
     });
     if (!cleaned.length) {
@@ -710,6 +746,14 @@ function EnterpriseDashboard() {
     } finally {
       setAnalysisLoading(false);
     }
+  }
+
+  function downloadSampleCsv() {
+    exportCsv("weather-sample.csv", [
+      { date: "2026-01-01", temperature: 28.4, humidity: 68, rainfall: 0, wind: 8, location: "Ballari" },
+      { date: "2026-01-02", temperature: 29.1, humidity: 64, rainfall: 0.4, wind: 11, location: "Ballari" },
+      { date: "2026-01-03", temperature: 30.2, humidity: 61, rainfall: 1.2, wind: 12, location: "Ballari" },
+    ]);
   }
 
   function downloadAnalysis() {
@@ -832,17 +876,20 @@ function EnterpriseDashboard() {
               onUpload={clickUpload}
               onClean={cleanAndAnalyze}
               onDownload={downloadAnalysis}
+              onDownloadSample={downloadSampleCsv}
+              onFileDrop={(file) => processCsv(file)}
+              duplicateCount={analysis?.duplicate_records ?? 0}
               unit={unit}
             />
           )}
 
           {page === "history" && <HistoryView rows={historyRows.length ? historyRows : activeRows} unit={unit} demoMode={!historyRows.length} loading={historyLoading} error={historyError} onExport={() => exportCsv("historical-weather.csv", historyRows.length ? historyRows : activeRows)} />}
 
-          {page === "reports" && <ReportsView rows={activeRows} location={location} insights={insights} demoMode={demoMode} onDownload={() => exportCsv("weather-report.csv", activeRows)} />}
+          {page === "reports" && <ReportsView rows={activeRows} location={location} insights={insights} demoMode={demoMode} onDownload={() => exportCsv("weather-report.csv", activeRows)} onPrint={() => window.print()} />}
 
-          {page === "settings" && <SettingsView unit={unit} setUnit={setUnit} period={period} setPeriod={setPeriod} location={location} />}
+          {page === "settings" && <SettingsView unit={unit} setUnit={setUnit} period={period} setPeriod={setPeriod} windUnit={windUnit} setWindUnit={setWindUnit} dateFormat={dateFormat} setDateFormat={setDateFormat} location={location} />}
 
-          <footer className="app-footer"><span>Weather Data Analyzer <b>·</b> {forecast ? "Live data from Open-Meteo" : "Illustrative sample dataset"}</span><span>Weather data is informational and may change.</span></footer>
+          <footer className="app-footer"><span>Weather Analyzer <b>·</b> {forecast ? "Live data from Open-Meteo" : "Illustrative sample dataset"}</span><span>Weather data is informational and may change.</span></footer>
         </div>
       </main>
       {mobileNavOpen && <button className="mobile-nav-scrim" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation" />}
@@ -865,7 +912,7 @@ function DashboardView({ location, current, currentDaily, rows, chartRows, chart
   return (
     <section className="dashboard-page">
       <div className="welcome-header">
-        <div><span className="eyebrow">WEATHER INTELLIGENCE</span><h1>Weather Data Analyzer</h1><p>Explore conditions, uncover patterns, and make informed decisions.</p></div>
+        <div><span className="eyebrow">WEATHER INTELLIGENCE</span><h1>Weather Analyzer</h1><p>Explore conditions, uncover patterns, and make informed decisions.</p></div>
         <div className="welcome-actions">
           <span className={`dataset-badge ${demoMode ? "sample" : "live"}`}><i />{demoMode ? "Sample data" : "Live forecast"}</span>
           <span className="today-label"><CalendarDays size={15} /> {new Date().toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" })}</span>
@@ -885,7 +932,7 @@ function DashboardView({ location, current, currentDaily, rows, chartRows, chart
           <strong>{temperature(currentDaily.temperature_2m_max)} <small>High</small></strong>
           <div className="temperature-range"><i style={{ left: "24%", width: "57%" }} /></div>
           <strong>{temperature(currentDaily.temperature_2m_min)} <small>Low</small></strong>
-          <span className="summary-updated"><RefreshCw size={13} /> {demoMode ? "Illustrative sample" : "Updated from live forecast"}</span>
+          <span className="summary-updated"><RefreshCw size={13} /> {demoMode ? "Illustrative sample" : `Updated ${current.time ? new Date(current.time).toLocaleString() : "from live forecast"}`}</span>
         </div>
       </div>
 
@@ -894,6 +941,7 @@ function DashboardView({ location, current, currentDaily, rows, chartRows, chart
         <MetricTile title="Relative humidity" value={`${Math.round(current.relative_humidity_2m)}%`} unit="" hint={`Outlook average ${Math.round(meanHumidity)}%`} Icon={Droplets} tone="lavender" />
         <MetricTile title="Wind speed" value={`${Math.round(current.wind_speed_10m)}`} unit="km/h" hint={`Outlook average ${meanWind.toFixed(1)} km/h`} Icon={Wind} tone="mint" />
         <MetricTile title="Atmospheric pressure" value={`${Number(current.pressure_msl || 1008).toFixed(0)}`} unit="hPa" hint="Mean sea-level pressure" Icon={Gauge} tone="teal" />
+        <MetricTile title="Rainfall" value={`${Number(currentDaily.precipitation_sum || 0).toFixed(1)}`} unit="mm" hint="Today's forecast precipitation" Icon={CloudRain} tone="mint" />
       </div>
 
       <div className="dashboard-grid primary-grid">
@@ -974,7 +1022,7 @@ function ForecastView({ location, current, currentDaily, rows, unit, temperature
         <WeatherCardArt code={current.weather_code} large />
         <div className="forecast-highlow"><span>Today's range</span><strong>{temperature(currentDaily.temperature_2m_max)} <small>high</small></strong><strong>{temperature(currentDaily.temperature_2m_min)} <small>low</small></strong><span>Humidity {current.relative_humidity_2m}%</span><span>Wind {current.wind_speed_10m} km/h</span></div>
       </div>
-      <div className="forecast-days">{rows.map((row, index) => {
+      <div className="forecast-days">{rows.slice(0, 5).map((row, index) => {
         const Icon = weatherType(row.code) === "sunny" ? Sun : weatherType(row.code) === "rain" ? CloudRain : Cloudy;
         return <article className="surface-card forecast-day-card" key={row.date}><span>{index === 0 ? "Today" : displayDate(row.date, { weekday: "short" })}</span><Icon size={27} className={`condition-${weatherType(row.code)}`} /><strong>{row.condition}</strong><div><b>{asTemperature(row.temperature, unit)}</b><span>{row.rainfall} mm</span></div><small>Humidity {row.humidity ?? "—"}% · Wind {row.wind ?? "—"} km/h</small></article>;
       })}</div>
@@ -1010,23 +1058,25 @@ function TrendsView({ rows, unit, period, setPeriod, chartMetric, setChartMetric
         <article className="surface-card analytics-chart-panel wide"><PanelHeading Icon={ChartNoAxesCombined} title={chartMetric === "rainfall" ? "Rainfall analysis" : `${chartMetric[0].toUpperCase()}${chartMetric.slice(1)} trend`} caption={`Selected range · ${period}`} /><Suspense fallback={<div className="chart-loading">Preparing interactive chart…</div>}>{chartMetric === "rainfall" ? <RainfallChart rows={rainfallRows} /> : <TrendChart rows={rows} metric={chartMetric} name={chartMetric} unit={chartMetric === "humidity" ? "%" : chartMetric === "wind" ? " km/h" : unit} color={chartMetric === "humidity" ? PALETTE.lavender : chartMetric === "wind" ? PALETTE.mint : PALETTE.orange} compact height={300} />}</Suspense></article>
         <article className="surface-card analytics-chart-panel"><PanelHeading Icon={Droplets} title="Humidity trend" caption="Daily relative humidity" /><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={rows} metric="humidity" name="Humidity" color={PALETTE.lavender} unit="%" compact height={200} /></Suspense></article>
         <article className="surface-card analytics-chart-panel"><PanelHeading Icon={Wind} title="Wind analysis" caption="Maximum daily wind speed" /><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><WindChart rows={rows} /></Suspense></article>
+        <article className="surface-card analytics-chart-panel"><PanelHeading Icon={Droplets} title="Temperature vs humidity" caption="Interactive observation scatter plot" /><Suspense fallback={<div className="chart-loading">Preparing scatter plot…</div>}><ScatterPlot rows={rows} /></Suspense></article>
+        <article className="surface-card analytics-chart-panel wide"><PanelHeading Icon={BarChart3} title="Monthly rainfall comparison" caption="Precipitation totals grouped by month" /><Suspense fallback={<div className="chart-loading">Preparing monthly chart…</div>}><MonthlyChart rows={aggregateMonthlyRows(rows)} /></Suspense></article>
       </div>
     </section>
   );
 }
 
-function AnalysisView({ file, rows, columns, metrics, observationCount, missingCells, missingByColumn, loading, onUpload, onClean, onDownload, unit }) {
+function AnalysisView({ file, rows, columns, metrics, observationCount, missingCells, missingByColumn, duplicateCount, loading, onUpload, onClean, onDownload, onDownloadSample, onFileDrop, unit }) {
   return (
     <section className="subpage">
       <PageIntro eyebrow="YOUR WEATHER DATA" title="CSV data analysis" description="Preview observations, check data quality, and calculate useful weather summaries." action={<button className="button button-primary" onClick={onUpload}><Upload size={15} /> Choose CSV</button>} />
       {!file && (
-        <button className="upload-zone surface-card" onClick={onUpload}><span className="upload-zone-icon"><Upload size={21} /></span><strong>Import a weather dataset</strong><span>CSV files up to 10 MB · Date and temperature columns required</span><span className="button button-primary"><Upload size={15} /> Browse files</span></button>
+        <div className="upload-zone surface-card" role="button" tabIndex={0} onClick={onUpload} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onUpload(); }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const droppedFile = event.dataTransfer.files?.[0]; if (droppedFile) onFileDrop(droppedFile); }}><span className="upload-zone-icon"><Upload size={21} /></span><strong>Import a weather dataset</strong><span>Drag and drop a CSV here or browse · Maximum 10 MB · Date and temperature required</span><span className="button button-primary"><Upload size={15} /> Browse files</span></div>
       )}
       {file && <div className="file-summary surface-card"><span className="file-summary-icon"><FileText size={18} /></span><div><strong>{file.name}</strong><span>{rows.length.toLocaleString()} rows · {columns.length} columns · {(file.size / 1024).toFixed(1)} KB</span></div><span className={`quality-badge ${missingCells ? "warning" : "good"}`}>{missingCells ? `${missingCells} missing values` : "No missing values"} <i /></span><button className="button button-outline" onClick={onUpload}><ArrowLeftRight size={14} /> Replace</button></div>}
       {loading && <div className="analysis-loading"><LoaderCircle className="spin" size={18} /> Analyzing dataset…</div>}
       {file && !loading && <>
-        <div className="analysis-actions"><div><strong>Data quality</strong><span>{missingCells ? "Review missing fields before cleaning." : "Required values are present."}</span></div><button className="button button-outline" onClick={onClean}><Check size={15} /> Clean & re-analyze</button><button className="button button-primary" onClick={onDownload} disabled={!metrics}><Download size={15} /> Download results</button></div>
-        <div className="quality-grid">{missingByColumn.map((item) => <div key={item.column} className="quality-item"><span>{item.column}</span><strong className={item.missing ? "has-missing" : ""}>{item.missing} missing</strong></div>)}</div>
+        <div className="analysis-actions"><div><strong>Data quality</strong><span>{missingCells ? "Review missing fields before cleaning." : "Required values are present."}</span></div><button className="button button-outline" onClick={onDownloadSample}><Download size={15} /> Download sample CSV</button><button className="button button-outline" onClick={onClean}><Check size={15} /> Clean & re-analyze</button><button className="button button-primary" onClick={onDownload} disabled={!metrics}><Download size={15} /> Download results</button></div>
+        <div className="quality-grid"><div className="quality-item"><span>Duplicate records</span><strong className={duplicateCount ? "has-missing" : ""}>{duplicateCount}</strong></div><div className="quality-item"><span>Total records</span><strong>{observationCount?.toLocaleString() || rows.length}</strong></div>{missingByColumn.map((item) => <div key={item.column} className="quality-item"><span>{item.column}</span><strong className={item.missing ? "has-missing" : ""}>{item.missing} missing</strong></div>)}</div>
         {metrics && <div className="metric-grid analysis-metric-grid">
           <MetricTile title="Average temperature" value={temperatureMetric(metrics.temperature_c?.average, unit)} hint={`${temperatureMetric(metrics.temperature_c?.minimum, unit)} min · ${temperatureMetric(metrics.temperature_c?.maximum, unit)} max`} Icon={Thermometer} tone="orange" />
           <MetricTile title="Average humidity" value={metrics.humidity_pct ? `${metrics.humidity_pct.average}%` : "—"} hint={metrics.humidity_pct ? `${metrics.humidity_pct.minimum}% – ${metrics.humidity_pct.maximum}% range` : "No humidity column"} Icon={Droplets} tone="lavender" />
@@ -1050,23 +1100,24 @@ function HistoryView({ rows, unit, demoMode, loading, error, onExport }) {
     <PageIntro eyebrow="OBSERVATION ARCHIVE" title="Historical weather" description="Search, filter, sort and export daily archived weather observations." badge={demoMode ? "Sample data" : "Open-Meteo archive"} />
     {loading && <div className="analysis-loading"><LoaderCircle className="spin" size={18} /> Loading archived observations…</div>}
     {error && <div className="sample-note large" role="status"><CircleAlert size={15} /> {error} Showing the labeled sample dataset instead.</div>}
+    {!demoMode && <><div className="metric-grid history-summary-grid"><MetricTile title="Total observations" value={rows.length.toLocaleString()} hint="Genuinely archived daily records" Icon={BarChart3} tone="mint" /><MetricTile title="Average temperature" value={temperatureMetric(rows.reduce((sum, row) => sum + Number(row.temperature || 0), 0) / rows.length, unit)} hint="Across filtered archive" Icon={Thermometer} tone="orange" /><MetricTile title="Highest temperature" value={temperatureMetric(Math.max(...rows.map((row) => Number(row.temperature || -Infinity))), unit)} hint="Maximum archived value" Icon={Sun} tone="yellow" /><MetricTile title="Lowest temperature" value={temperatureMetric(Math.min(...rows.map((row) => Number(row.temperature || Infinity))), unit)} hint="Minimum archived value" Icon={Cloudy} tone="lavender" /><MetricTile title="Total rainfall" value={`${rows.reduce((sum, row) => sum + Number(row.rainfall || 0), 0).toFixed(1)} mm`} hint="Archive total" Icon={CloudRain} tone="teal" /></div><div className="analytics-grid"><article className="surface-card analytics-chart-panel wide"><PanelHeading Icon={ChartNoAxesCombined} title="Historical temperature" caption="Maximum and average observations" /><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={rows} metric="temperature" name="Temperature" unit={unit} compact height={240} /></Suspense></article><article className="surface-card analytics-chart-panel"><PanelHeading Icon={BarChart3} title="Monthly rainfall" caption="Archived precipitation totals" /><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><MonthlyChart rows={aggregateMonthlyRows(rows)} /></Suspense></article></div></>}
     <DataTable rows={rows} unit={unit} onExport={onExport} title="Weather history" />
     <div className="history-disclaimer"><CircleAlert size={15} />{demoMode ? "Archived observations are not available right now; this clearly labeled sample data keeps the table interactive." : "Daily observations are provided by Open-Meteo and extend through the latest date available in its archive."}</div>
   </section>;
 }
 
-function ReportsView({ rows, location, insights, demoMode, onDownload }) {
+function ReportsView({ rows, location, insights, demoMode, onDownload, onPrint }) {
   const summary = rows.reduce((result, row) => {
     result.rain += Number(row.rainfall || 0);
     result.high = Math.max(result.high, Number(row.temperature));
     result.low = Math.min(result.low, Number(row.temperature));
     return result;
   }, { rain: 0, high: -Infinity, low: Infinity });
-  return <section className="subpage"><PageIntro eyebrow="SHAREABLE OUTPUTS" title="Weather reports" description="A concise report for the currently selected weather location." badge={demoMode ? "Sample report" : "Live report"} action={<button className="button button-primary" onClick={onDownload}><Download size={15} /> Export data</button>} /><div className="report-cover surface-card"><div className="report-cover-top"><span className="report-brand"><CloudSun size={18} /> WEATHER DATA ANALYZER</span><span>{new Date().toLocaleDateString()}</span></div><span className="eyebrow">LOCATION REPORT</span><h2>{location.name}{location.country ? `, ${location.country}` : ""}</h2><p>{demoMode ? "Illustrative sample conditions · Not a live observation" : "Live forecast data supplied by Open-Meteo"}</p><div className="report-metrics"><div><span>Temperature range</span><strong>{summary.low.toFixed(1)}° – {summary.high.toFixed(1)}°C</strong></div><div><span>Rainfall outlook</span><strong>{summary.rain.toFixed(1)} mm</strong></div><div><span>Forecast records</span><strong>{rows.length} days</strong></div></div><div className="report-insights">{insights.map(({ Icon, title, text }) => <div key={title}><Icon size={16} /><span><b>{title}</b>{text}</span></div>)}</div></div></section>;
+  return <section className="subpage"><PageIntro eyebrow="SHAREABLE OUTPUTS" title="Weather reports" description="A concise report for the currently selected weather location." badge={demoMode ? "Sample report" : "Live report"} action={<><button className="button button-outline" onClick={onDownload}><Download size={15} /> Export CSV</button><button className="button button-primary" onClick={onPrint}><ArrowDownToLine size={15} /> Export PDF</button></>} /><div className="report-cover surface-card"><div className="report-cover-top"><span className="report-brand"><CloudSun size={18} /> WEATHER ANALYZER</span><span>{new Date().toLocaleDateString()}</span></div><span className="eyebrow">LOCATION REPORT</span><h2>{location.name}{location.country ? `, ${location.country}` : ""}</h2><p>{demoMode ? "Illustrative sample conditions · Not a live observation" : "Live forecast data supplied by Open-Meteo"}</p><div className="report-metrics"><div><span>Temperature range</span><strong>{summary.low.toFixed(1)}° – {summary.high.toFixed(1)}°C</strong></div><div><span>Rainfall outlook</span><strong>{summary.rain.toFixed(1)} mm</strong></div><div><span>Forecast records</span><strong>{rows.length} days</strong></div></div><div className="report-insights">{insights.map(({ Icon, title, text }) => <div key={title}><Icon size={16} /><span><b>{title}</b>{text}</span></div>)}</div><div className="report-charts"><div className="report-chart"><h3>Temperature trend</h3><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={rows} metric="temperature" name="Temperature" unit="°C" compact height={190} /></Suspense></div><div className="report-chart"><h3>Rainfall analysis</h3><Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><RainfallChart rows={rows} /></Suspense></div></div></div></section>;
 }
 
-function SettingsView({ unit, setUnit, period, setPeriod, location }) {
-  return <section className="subpage"><PageIntro eyebrow="PREFERENCES" title="Settings" description="Adjust the dashboard display to fit your workflow." /><div className="settings-layout"><section className="surface-card settings-card"><PanelHeading Icon={Thermometer} title="Temperature units" caption="Used across metrics, forecasts and chart labels" /><div className="setting-choice-row">{["°C", "°F"].map((option) => <button key={option} className={`setting-choice ${unit === option ? "selected" : ""}`} onClick={() => setUnit(option)}><span>{option}</span><small>{option === "°C" ? "Celsius" : "Fahrenheit"}</small>{unit === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={CalendarDays} title="Default chart period" caption="Choose the initial analysis range" /><div className="setting-choice-row">{["7D", "30D", "1Y"].map((option) => <button key={option} className={`setting-choice ${period === option ? "selected" : ""}`} onClick={() => setPeriod(option)}><span>{option}</span><small>{option === "7D" ? "Weekly" : option === "30D" ? "Monthly" : "Annual"}</small>{period === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={MapPin} title="Active location" caption="Current dashboard location" /><div className="settings-location"><Compass size={18} /><span>{location.name}{location.country ? `, ${location.country}` : ""}</span></div></section></div></section>;
+function SettingsView({ unit, setUnit, period, setPeriod, windUnit, setWindUnit, dateFormat, setDateFormat, location }) {
+  return <section className="subpage"><PageIntro eyebrow="PREFERENCES" title="Settings" description="Adjust the dashboard display to fit your workflow." /><div className="settings-layout"><section className="surface-card settings-card"><PanelHeading Icon={Thermometer} title="Temperature units" caption="Used across metrics, forecasts and chart labels" /><div className="setting-choice-row">{["°C", "°F"].map((option) => <button key={option} className={`setting-choice ${unit === option ? "selected" : ""}`} onClick={() => setUnit(option)}><span>{option}</span><small>{option === "°C" ? "Celsius" : "Fahrenheit"}</small>{unit === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={CalendarDays} title="Default chart period" caption="Choose the initial analysis range" /><div className="setting-choice-row">{["7D", "30D", "1Y"].map((option) => <button key={option} className={`setting-choice ${period === option ? "selected" : ""}`} onClick={() => setPeriod(option)}><span>{option}</span><small>{option === "7D" ? "Weekly" : option === "30D" ? "Monthly" : "Annual"}</small>{period === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={Wind} title="Wind speed units" caption="Used in forecast and archive tables" /><div className="setting-choice-row">{["km/h", "mph"].map((option) => <button key={option} className={`setting-choice ${windUnit === option ? "selected" : ""}`} onClick={() => setWindUnit(option)}><span>{option}</span><small>{option === "km/h" ? "Kilometres/hour" : "Miles/hour"}</small>{windUnit === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={CalendarDays} title="Date format" caption="Used for display preferences" /><div className="setting-choice-row">{["MMM DD, YYYY", "DD/MM/YYYY", "YYYY-MM-DD"].map((option) => <button key={option} className={`setting-choice ${dateFormat === option ? "selected" : ""}`} onClick={() => setDateFormat(option)}><span>{option}</span>{dateFormat === option && <Check size={16} />}</button>)}</div></section><section className="surface-card settings-card"><PanelHeading Icon={MapPin} title="Active location" caption="Current dashboard location" /><div className="settings-location"><Compass size={18} /><span>{location.name}{location.country ? `, ${location.country}` : ""}</span></div></section></div></section>;
 }
 
 export default EnterpriseDashboard;

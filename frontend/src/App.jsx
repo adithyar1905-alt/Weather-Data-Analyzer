@@ -400,7 +400,7 @@ function Sidebar({ activePage, onPageChange, onUpload }) {
   ];
   return (
     <aside className="sidebar">
-      <a className="brand" href="#overview" aria-label="Weather Data Analyzer" onClick={() => onPageChange("overview")}>
+      <a className="brand" href="#overview" aria-label="Weather Analyzer" onClick={() => onPageChange("overview")}>
         <span className="brand-mark"><Icon name="sun" size={21} /></span>
         <span>weather<span className="brand-light">field</span></span>
       </a>
@@ -424,7 +424,7 @@ function Sidebar({ activePage, onPageChange, onUpload }) {
           <span className="source-mark"><Icon name="check" size={15} /></span>
           <div><strong>Powered by Open-Meteo</strong><small>Free weather data · No API key</small></div>
         </div>
-        <div className="sidebar-foot">WEATHER DATA ANALYZER <span>v1.0</span></div>
+        <div className="sidebar-foot">WEATHER ANALYZER <span>v1.0</span></div>
       </div>
     </aside>
   );

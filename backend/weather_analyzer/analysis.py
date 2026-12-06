@@ -21,6 +21,7 @@ ALIASES = {
     "humidity": {"humidity", "humiditypct", "relativehumidity"},
     "rainfall": {"rainfall", "rain", "precipitation", "precipitationmm"},
     "location": {"location", "city", "town", "station"},
+    "wind": {"wind", "windspeed", "windspeedkmh", "windkmh", "windspeed10m"},
 }
 
 
@@ -101,6 +102,14 @@ def analyze_csv(contents: str) -> dict[str, Any]:
         )
 
     observations: list[dict[str, Any]] = []
+    row_keys: list[tuple[str, str, str | None, str | None, str | None, str | None, str | None]] = []
+    missing_values: dict[str, int] = {column: 0 for column in reader.fieldnames}
+    invalid_dates = 0
+    invalid_temperatures = 0
+    invalid_humidity = 0
+    invalid_rainfall = 0
+    invalid_wind = 0
+
     for row_number, row in enumerate(reader, start=2):
         if not any(value and value.strip() for value in row.values()):
             continue
@@ -111,6 +120,10 @@ def analyze_csv(contents: str) -> dict[str, Any]:
 
         raw_date = row[fields["date"]]
         raw_temperature = row[fields["temperature"]]
+        for column in reader.fieldnames:
+            value = row.get(column)
+            if value is None or not value.strip():
+                missing_values[column] = missing_values.get(column, 0) + 1
         if not raw_date or not raw_date.strip():
             raise ValueError(f"Row {row_number}: date is required.")
         if not raw_temperature or not raw_temperature.strip():
@@ -121,9 +134,18 @@ def analyze_csv(contents: str) -> dict[str, Any]:
             "temperature": _parse_number(raw_temperature, "temperature", row_number),
             "humidity": _parse_number(row.get(fields.get("humidity", "")), "humidity", row_number),
             "rainfall": _parse_number(row.get(fields.get("rainfall", "")), "rainfall", row_number),
+            "wind": _parse_number(row.get(fields.get("wind", "")), "wind", row_number),
             "location": (row.get(fields.get("location", ""), "") or "").strip() or None,
         }
         observations.append(observation)
+        row_keys.append((
+            raw_date.strip(),
+            raw_temperature.strip(),
+            row.get(fields.get("humidity", "")),
+            row.get(fields.get("rainfall", "")),
+            row.get(fields.get("wind", "")),
+            row.get(fields.get("location", "")),
+        ))
 
     if not observations:
         raise ValueError("CSV must contain at least one observation.")
@@ -184,8 +206,22 @@ def analyze_csv(contents: str) -> dict[str, Any]:
     temperatures = [row["temperature"] for row in observations]
     humidity = [row["humidity"] for row in observations if row["humidity"] is not None]
     rainfall = [row["rainfall"] for row in observations if row["rainfall"] is not None]
+    wind = [row["wind"] for row in observations if row["wind"] is not None]
+    duplicate_rows = len(row_keys) - len(set(row_keys))
     return {
         "observation_count": len(observations),
+        "total_records": len(observations),
+        "total_columns": len(reader.fieldnames),
+        "duplicate_records": duplicate_rows,
+        "missing_values": missing_values,
+        "missing_value_count": sum(missing_values.values()),
+        "invalid_values": {
+            "dates": invalid_dates,
+            "temperatures": invalid_temperatures,
+            "humidity": invalid_humidity,
+            "rainfall": invalid_rainfall,
+            "wind": invalid_wind,
+        },
         "date_range": {
             "start": min(by_day).isoformat(),
             "end": max(by_day).isoformat(),
@@ -194,6 +230,7 @@ def analyze_csv(contents: str) -> dict[str, Any]:
             "temperature_c": _metric(temperatures),
             "humidity_pct": _metric(humidity),
             "rainfall_mm": _metric(rainfall, total=True),
+            "wind_kmh": _metric(wind),
         },
         "temperature_trend": {
             "direction": _direction(temperature_change),
