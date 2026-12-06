@@ -1,0 +1,16 @@
+name: Keep Weather Backend Awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping backend health endpoint
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            https://weather-data-analyzer-backend.onrender.com/health

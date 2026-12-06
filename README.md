@@ -6,6 +6,33 @@ humidity, rainfall, daily series, temperature trends, and comparisons between
 locations. Weather data is provided by [Open-Meteo](https://open-meteo.com/)
 and does not require an API key.
 
+## Quick start on Windows
+
+After downloading or cloning the project, open the project folder in two
+PowerShell terminals.
+
+**Terminal 1 - backend:**
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn weather_analyzer.main:app --reload
+```
+
+**Terminal 2 - frontend:**
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173/` in the browser. The backend runs at
+`http://127.0.0.1:8000/` and API documentation is available at
+`http://127.0.0.1:8000/docs`.
+
 ## Backend setup
 
 From the `backend` directory, create and activate a virtual environment, then
