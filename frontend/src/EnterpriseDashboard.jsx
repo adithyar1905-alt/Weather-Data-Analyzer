@@ -47,10 +47,7 @@ const CircularStat = lazy(() => import("./WeatherCharts.jsx").then((module) => (
 const ScatterPlot = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.ScatterPlot })));
 const MonthlyChart = lazy(() => import("./WeatherCharts.jsx").then((module) => ({ default: module.MonthlyChart })));
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL ??
-  (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")
-).replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
@@ -869,6 +866,7 @@ function EnterpriseDashboard() {
               rows={csvRows}
               columns={csvColumns}
               metrics={analysisMetrics}
+              dailySeries={analysis?.daily_series ?? []}
               observationCount={analysis?.observation_count}
               missingCells={missingCells}
               missingByColumn={missingByColumn}
@@ -1065,7 +1063,7 @@ function TrendsView({ rows, unit, period, setPeriod, chartMetric, setChartMetric
   );
 }
 
-function AnalysisView({ file, rows, columns, metrics, observationCount, missingCells, missingByColumn, duplicateCount, loading, onUpload, onClean, onDownload, onDownloadSample, onFileDrop, unit }) {
+function AnalysisView({ file, rows, columns, metrics, dailySeries, observationCount, missingCells, missingByColumn, duplicateCount, loading, onUpload, onClean, onDownload, onDownloadSample, onFileDrop, unit }) {
   return (
     <section className="subpage">
       <PageIntro eyebrow="YOUR WEATHER DATA" title="CSV data analysis" description="Preview observations, check data quality, and calculate useful weather summaries." action={<button className="button button-primary" onClick={onUpload}><Upload size={15} /> Choose CSV</button>} />
@@ -1083,7 +1081,7 @@ function AnalysisView({ file, rows, columns, metrics, observationCount, missingC
           <MetricTile title="Total rainfall" value={metrics.rainfall_mm ? `${metrics.rainfall_mm.total} mm` : "—"} hint={metrics.rainfall_mm ? "Recorded precipitation" : "No rainfall column"} Icon={CloudRain} tone="teal" />
           <MetricTile title="Observations" value={observationCount?.toLocaleString() || "—"} hint="Rows analyzed" Icon={BarChart3} tone="mint" />
         </div>}
-        {rows.length > 0 && <section className="surface-card preview-panel"><PanelHeading Icon={TableProperties} title="Dataset preview" caption={`Showing ${Math.min(rows.length, 8)} of ${rows.length} rows`} />{metrics && <Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={metrics.daily_series.map((item) => ({ date: item.date, average: item.average_temperature_c }))} unit="°C" height={220} compact /></Suspense>}<div className="data-table-wrap"><table className="data-table preview-table"><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.slice(0, 8).map((row, index) => <tr key={index}>{columns.map((column) => <td className={!String(row[column] ?? "").trim() ? "missing-cell" : ""} key={column}>{String(row[column] ?? "") || "Missing"}</td>)}</tr>)}</tbody></table></div></section>}
+        {rows.length > 0 && <section className="surface-card preview-panel"><PanelHeading Icon={TableProperties} title="Dataset preview" caption={`Showing ${Math.min(rows.length, 8)} of ${rows.length} rows`} />{dailySeries.length > 0 && <Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={dailySeries.map((item) => ({ date: item.date, average: item.average_temperature_c }))} unit="°C" height={220} compact /></Suspense>}<div className="data-table-wrap"><table className="data-table preview-table"><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.slice(0, 8).map((row, index) => <tr key={index}>{columns.map((column) => <td className={!String(row[column] ?? "").trim() ? "missing-cell" : ""} key={column}>{String(row[column] ?? "") || "Missing"}</td>)}</tr>)}</tbody></table></div></section>}
       </>}
     </section>
   );

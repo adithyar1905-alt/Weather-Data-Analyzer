@@ -8,20 +8,7 @@ and does not require an API key.
 
 ## Quick start on Windows
 
-After downloading or cloning the project, open the project folder in two
-PowerShell terminals.
-
-**Terminal 1 - backend:**
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m uvicorn weather_analyzer.main:app --reload
-```
-
-**Terminal 2 - frontend:**
+After downloading or cloning the project, start the frontend:
 
 ```powershell
 cd frontend
@@ -29,9 +16,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173/` in the browser. The backend runs at
-`http://127.0.0.1:8000/` and API documentation is available at
-`http://127.0.0.1:8000/docs`.
+Open `http://localhost:5173/` in the browser. The frontend proxies analysis
+requests to the deployed backend by default, so CSV uploads work without
+starting a local backend. To develop against a local backend, start it using
+the instructions below and create `frontend/.env.local` with
+`VITE_API_URL=http://127.0.0.1:8000`.
 
 ## Backend setup
 
@@ -59,9 +48,9 @@ npm run dev
 ```
 
 Open the Vite URL shown in the terminal (usually `http://localhost:5173`).
-The frontend connects to the API at `http://127.0.0.1:8000` by default. To use
-a different API address, create `frontend/.env.local` and set
-`VITE_API_URL=http://your-api-host:8000`, then restart the frontend.
+The frontend proxies API requests to the deployed backend by default. To use
+a local or different API server, create `frontend/.env.local`, set
+`VITE_API_URL=http://127.0.0.1:8000` (or your API address), and restart Vite.
 
 ## Deploy with Vercel and Render
 
