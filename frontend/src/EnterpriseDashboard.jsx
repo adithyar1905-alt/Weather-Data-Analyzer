@@ -34,7 +34,6 @@ import {
   Sparkles,
   Sun,
   Thermometer,
-  TableProperties,
   Upload,
   Wind,
   X,
@@ -1081,7 +1080,7 @@ function AnalysisView({ file, rows, columns, metrics, dailySeries, observationCo
           <MetricTile title="Total rainfall" value={metrics.rainfall_mm ? `${metrics.rainfall_mm.total} mm` : "—"} hint={metrics.rainfall_mm ? "Recorded precipitation" : "No rainfall column"} Icon={CloudRain} tone="teal" />
           <MetricTile title="Observations" value={observationCount?.toLocaleString() || "—"} hint="Rows analyzed" Icon={BarChart3} tone="mint" />
         </div>}
-        {rows.length > 0 && <section className="surface-card preview-panel"><PanelHeading Icon={TableProperties} title="Dataset preview" caption={`Showing ${Math.min(rows.length, 8)} of ${rows.length} rows`} />{dailySeries.length > 0 && <Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={dailySeries.map((item) => ({ date: item.date, average: item.average_temperature_c }))} unit="°C" height={220} compact /></Suspense>}<div className="data-table-wrap"><table className="data-table preview-table"><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.slice(0, 8).map((row, index) => <tr key={index}>{columns.map((column) => <td className={!String(row[column] ?? "").trim() ? "missing-cell" : ""} key={column}>{String(row[column] ?? "") || "Missing"}</td>)}</tr>)}</tbody></table></div></section>}
+        {rows.length > 0 && <section className="surface-card preview-panel"><PanelHeading Icon={FileText} title="Dataset preview" caption={`Showing ${Math.min(rows.length, 8)} of ${rows.length} rows`} />{dailySeries.length > 0 && <Suspense fallback={<div className="chart-loading">Preparing chart…</div>}><TrendChart rows={dailySeries.map((item) => ({ date: item.date, average: item.average_temperature_c }))} unit="°C" height={220} compact /></Suspense>}<div className="data-table-wrap"><table className="data-table preview-table"><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{rows.slice(0, 8).map((row, index) => <tr key={index}>{columns.map((column) => <td className={!String(row[column] ?? "").trim() ? "missing-cell" : ""} key={column}>{String(row[column] ?? "") || "Missing"}</td>)}</tr>)}</tbody></table></div></section>}
       </>}
     </section>
   );
